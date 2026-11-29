@@ -1,0 +1,628 @@
+{
+  "name": "Medicine Reminder Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "98074079-432c-490c-a9e7-8c9957052e4e",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        144
+      ],
+      "webhookId": "f6d7a40f-3418-49f4-9f00-2fe07893dc2f",
+      "credentials": {
+        "telegramApi": {
+          "id": "vMXI38C7i2fRthR1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "075cf606-4a5f-4e09-ab45-81fec7825215",
+              "leftValue": "={{ $json.callback_query ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0dd3bf24-6466-4523-b845-38741378f757",
+      "name": "Is Button Click?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $json.callback_query;\nconst parts = q.data.split('|');\nconst action = parts.shift();\nreturn [{ json: {\n  chat_id: String(q.message.chat.id),\n  medicine: parts.join('|'),\n  status: action === 'taken' ? 'Taken' : 'Skipped',\n  timestamp: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })\n}}];"
+      },
+      "id": "b84ffcb1-4e5f-4462-97ae-4633ee53de71",
+      "name": "Parse Callback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bt0jFS32fzHuGHxbNzWW7Vq2vsQ8RxRBF7vnpfI_zlc",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Logs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "medicine": "={{ $json.medicine }}",
+            "status": "={{ $json.status }}",
+            "timestamp": "={{ $json.timestamp }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "medicine",
+              "displayName": "medicine",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "675fbb77-13b9-4fe0-91f1-1bdbe52cb97f",
+      "name": "Save to Logs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "S3Ty1UL229XnTSH3",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Callback').item.json.chat_id }}",
+        "text": "={{ ($('Parse Callback').item.json.status === 'Taken' ? '✅ Logged as taken: ' : '⏭ Skipped: ') + $('Parse Callback').item.json.medicine }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "3eef21a0-83c2-48f6-a650-d63e891e0331",
+      "name": "Confirm Logged",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ],
+      "webhookId": "b495adcb-943e-4150-82b2-5abec5e18125",
+      "credentials": {
+        "telegramApi": {
+          "id": "vMXI38C7i2fRthR1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $json.message;\nconst chat_id = String(m.chat.id);\nconst name = (m.from && m.from.first_name) || '';\nconst text = (m.text || '').trim();\n\nconst help = \"👋 Medicine Reminder Bot\\n\\nAdd a daily reminder:\\n/add Paracetamol 08:00\\n\\nUse 24-hour time (HH:MM). I will remind you with Taken / Skip buttons.\\n\\n⚠️ I only send reminders. I do not give medical advice.\";\n\nconst match = text.match(/^\\/add\\s+(.+)\\s+(\\d{1,2}):(\\d{2})$/i);\nif (match) {\n  const hh = parseInt(match[2], 10);\n  const mm = parseInt(match[3], 10);\n  if (hh < 24 && mm < 60) {\n    const time = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');\n    const medicine = match[1].trim();\n    return [{ json: { valid: true, chat_id, name, medicine, time, caregiver_id: '',\n      reply: '✅ Added: ' + medicine + ' daily at ' + time } }];\n  }\n}\nreturn [{ json: { valid: false, chat_id,\n  reply: text.toLowerCase().startsWith('/add')\n    ? '❌ Format: /add <medicine> <HH:MM>\\nExample: /add Paracetamol 08:00'\n    : help } }];"
+      },
+      "id": "0df546b1-ae8a-44f6-a934-669305e46d36",
+      "name": "Parse Command",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "654306f3-7b28-4396-9303-e53c61b7e3af",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a54af249-e5ed-46da-a37c-0a940e8266a9",
+      "name": "Valid /add?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        720,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bt0jFS32fzHuGHxbNzWW7Vq2vsQ8RxRBF7vnpfI_zlc",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Medicines",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "name": "={{ $json.name }}",
+            "time": "={{ $json.time }}",
+            "caregiver_id": "={{ $json.caregiver_id }}",
+            "medcine": "={{ $json.medicine }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "medcine",
+              "displayName": "medcine",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "time",
+              "displayName": "time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "caregiver_id",
+              "displayName": "caregiver_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "60d6037a-8563-4ca7-b1c1-8317b761352f",
+      "name": "Save Medicine",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "S3Ty1UL229XnTSH3",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Command').item.json.chat_id }}",
+        "text": "={{ $('Parse Command').item.json.reply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f52cc53e-b40e-46af-b0c5-158b1f8b82d5",
+      "name": "Confirm Added",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        208
+      ],
+      "webhookId": "aa17e89b-94bc-4d2a-acf9-1219addc3940",
+      "credentials": {
+        "telegramApi": {
+          "id": "vMXI38C7i2fRthR1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.reply }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4ab6b1ef-f178-4c80-a5fa-a679a57cd9c9",
+      "name": "Send Help",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        384
+      ],
+      "webhookId": "fb959e7c-0bb2-47d8-9e96-8ecf76ea90fb",
+      "credentials": {
+        "telegramApi": {
+          "id": "vMXI38C7i2fRthR1",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "b3adabca-d5f4-4e36-a038-be3dfab7e010",
+      "name": "Every Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1bt0jFS32fzHuGHxbNzWW7Vq2vsQ8RxRBF7vnpfI_zlc",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Medicines",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bt0jFS32fzHuGHxbNzWW7Vq2vsQ8RxRBF7vnpfI_zlc/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "e73f056f-13aa-421c-b94c-39dbfebfa529",
+      "name": "Get Medicines",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        656
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "S3Ty1UL229XnTSH3",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date()\n  .toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })\n  .replace(/^24:/, '00:');\n\nfunction norm(t) {\n  t = String(t || '').trim();\n  const m = t.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(AM|PM)?$/i);\n  if (!m) return '';\n  let h = parseInt(m[1], 10);\n  const ap = (m[3] || '').toUpperCase();\n  if (ap === 'PM' && h < 12) h += 12;\n  if (ap === 'AM' && h === 12) h = 0;\n  return String(h).padStart(2, '0') + ':' + m[2];\n}\n\nreturn $input.all()\n  .filter(i => norm(i.json.time) === now)\n  .map(i => ({ json: {\n    chat_id: String(i.json.chat_id).trim(),\n    medicine: i.json.medicine,\n    time: norm(i.json.time)\n  }}));"
+      },
+      "id": "8a38895c-0d6e-4602-b0ec-169b878abf2a",
+      "name": "Filter Due Now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ '💊 Time to take ' + $json.medicine + ' (' + $json.time + ')' }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "✅ Taken",
+                    "additionalFields": {
+                      "callback_data": "={{ 'taken|' + $json.medicine }}"
+                    }
+                  },
+                  {
+                    "text": "⏭ Skip",
+                    "additionalFields": {
+                      "callback_data": "={{ 'skip|' + $json.medicine }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c7ead4b4-00be-428a-896d-c034b9793f19",
+      "name": "Send Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        656
+      ],
+      "webhookId": "fafb1247-53af-4b7b-a973-9834b78eeaf9",
+      "credentials": {
+        "telegramApi": {
+          "id": "vMXI38C7i2fRthR1",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Button Click?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Button Click?": {
+      "main": [
+        [
+          {
+            "node": "Parse Callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Callback": {
+      "main": [
+        [
+          {
+            "node": "Save to Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Logs": {
+      "main": [
+        [
+          {
+            "node": "Confirm Logged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Command": {
+      "main": [
+        [
+          {
+            "node": "Valid /add?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid /add?": {
+      "main": [
+        [
+          {
+            "node": "Save Medicine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Help",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Medicine": {
+      "main": [
+        [
+          {
+            "node": "Confirm Added",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Minute": {
+      "main": [
+        [
+          {
+            "node": "Get Medicines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Medicines": {
+      "main": [
+        [
+          {
+            "node": "Filter Due Now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Due Now": {
+      "main": [
+        [
+          {
+            "node": "Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c917b177-29e9-44ed-973a-ec4f442eee32",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8d1199e6c5a325d830a7f0e4b0d311c61816422cd5cf27109746ea5803ef62a4"
+  },
+  "nodeGroups": [],
+  "id": "X1wNhxFFcSZhQKJc",
+  "tags": []
+}
